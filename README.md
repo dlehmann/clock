@@ -130,3 +130,7 @@ On the kiosk, set the display URL to `https://dlehmann.github.io/clock/`
 - **Aspect ratio** of the stage: `.stage` in `style.css` (`aspect-ratio` and
   the `height` formula).
 - **Colors**: CSS custom properties at the top of `style.css`.
+
+## License
+
+[MIT](LICENSE) © 2026 Dennis Lehmann
