@@ -1,0 +1,110 @@
+/* Clock rendered as a syntax-highlighted JSON document.
+
+   Layout idea:
+     body    – fills the whole viewport, centers the stage
+     .stage  – box with the physical aspect ratio of the display (33 x 57 cm,
+               portrait); everything inside is sized relative to it
+     .editor – the JSON lines; font size and line height are set by fit() in
+               app.js through the custom properties --fs and --lh
+
+   Only locally installed fonts are used (DejaVu Sans Mono ships with the kiosk
+   image), so the page works without internet access. */
+
+:root {
+  /* Page background. The stage is transparent, so there is no visible edge
+     between the stage and the rest of the screen. */
+  --bg: #000;
+
+  /* Line numbers and default text. */
+  --gutter: #3b4261;
+  --text: #c0caf5;
+
+  /* Syntax highlighting, one color per JSON token type. */
+  --key: #7aa2f7;      /* object keys        */
+  --string: #9ece6a;   /* "strings"          */
+  --number: #ff9e64;   /* 42, 3.14           */
+  --bool: #bb9af7;     /* true / false       */
+  --null: #f7768e;     /* null               */
+  --punct: #565f89;    /* { } : ,            */
+
+  /* First available monospace font wins. DejaVu Sans Mono is listed first so
+     a desktop preview looks like the kiosk. */
+  --mono: "DejaVu Sans Mono", "JetBrains Mono", "Fira Code", monospace;
+}
+
+/* Reset browser defaults; sizes include padding and borders. */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* Full-screen, never scrollable (a kiosk has no way to scroll). */
+html, body {
+  height: 100%;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+body {
+  display: grid;
+  place-items: center;   /* center the stage horizontally and vertically */
+  font-family: var(--mono);
+  color: var(--text);
+}
+
+/* 33 : 57 portrait stage, as large as the viewport allows.
+   Height is either the full viewport height or – on screens that are
+   relatively narrower – derived from the width. container-type makes the
+   stage a size container, so children can use cqw/cqh units. */
+.stage {
+  aspect-ratio: 33 / 57;
+  height: min(100vh, 100vw * 57 / 33);
+  width: auto;
+  container-type: size;
+  background: transparent;
+  padding: 5cqw 4cqw;    /* margin to the screen edge, relative to stage width */
+  display: flex;
+}
+
+/* ---------- editor ---------- */
+
+.editor {
+  --fs: 4cqw;            /* initial guess, overwritten by fit() in app.js */
+  flex: 1;
+  overflow: hidden;      /* fit() detects overflow via scroll sizes */
+  font-size: var(--fs);
+  line-height: var(--lh, 1.5);
+}
+
+/* One JSON line: [line number | code]. */
+.ln {
+  display: grid;
+  grid-template-columns: 3.2ch 1fr;
+  column-gap: 1.6ch;
+  padding-right: 1.5ch;
+}
+
+/* Line numbers: smaller and dimmed. The line height is scaled up by the same
+   factor the font is scaled down, so numbers stay aligned with their line. */
+.no {
+  text-align: right;
+  color: var(--gutter);
+  font-size: 0.7em;
+  line-height: calc(var(--lh, 1.5) * 1em / 0.7);
+  user-select: none;
+}
+
+/* Indentation: 2 characters per nesting level (--indent is set per line in
+   app.js). Should a line ever wrap, the continuation gets a hanging indent of
+   3 extra characters, like soft wrap in a code editor. */
+.code {
+  white-space: pre-wrap;
+  padding-left: calc((var(--indent) * 2 + 3) * 1ch);
+  text-indent: -3ch;
+}
+
+/* ---------- token colors (class names come from json-view.js) ---------- */
+
+.k { color: var(--key); }
+.s { color: var(--string); white-space: nowrap; }  /* strings never wrap; fit() shrinks the font instead */
+.n { color: var(--number); }
+.b { color: var(--bool); }
+.z { color: var(--null); font-style: italic; }
+.p { color: var(--punct); }

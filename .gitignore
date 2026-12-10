@@ -1,0 +1,11 @@
+# Dependencies and local tooling (the project itself has no dependencies)
+node_modules/
+
+# Build output of the GitHub Pages workflow
+_site/
+
+# Editor / OS clutter
+.DS_Store
+*.swp
+.idea/
+.vscode/

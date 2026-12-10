@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="The current date and time as a live, syntax-highlighted JSON document.">
+  <title>now.json</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- The stage keeps the physical aspect ratio of the kiosk display
+       (33 x 57 cm, portrait) and is scaled to fit any screen. -->
+  <main class="stage">
+    <!-- Filled by app.js once per second with one <div class="ln"> per JSON line. -->
+    <div class="editor" id="editor"></div>
+  </main>
+
+  <!-- ES module: imports clock.js and json-view.js. Requires the page to be
+       served over HTTP(S); browsers block modules from file:// URLs. -->
+  <script type="module" src="app.js"></script>
+</body>
+</html>

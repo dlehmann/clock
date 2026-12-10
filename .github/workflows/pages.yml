@@ -1,0 +1,63 @@
+# Tests every push and pull request; deploys the site to GitHub Pages
+# (https://dlehmann.github.io/clock/) when the tests pass on master.
+
+name: Test & deploy
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:        # allow manual runs from the Actions tab
+
+# Only one deployment at a time; a newer push cancels a waiting one, but a
+# deployment that already runs is allowed to finish.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      # Uses Node's built-in test runner; there is nothing to install.
+      - run: npm test
+
+  deploy:
+    # Never deploy from pull requests or when the tests failed.
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+
+    # Minimal permissions required by actions/deploy-pages.
+    permissions:
+      pages: write
+      id-token: write
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - uses: actions/checkout@v5
+
+      # Publish only the files the browser needs – no tests, no package.json,
+      # no repository metadata.
+      - name: Collect site files
+        run: |
+          mkdir _site
+          cp index.html style.css app.js clock.js json-view.js _site/
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

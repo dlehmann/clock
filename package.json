@@ -1,0 +1,13 @@
+{
+  "name": "clock",
+  "private": true,
+  "type": "module",
+  "description": "The current date and time as a live, syntax-highlighted JSON document – made for a 33 x 57 cm kiosk display.",
+  "scripts": {
+    "test": "TZ=Europe/Berlin node --test",
+    "start": "python3 -m http.server 8000"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
