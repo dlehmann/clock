@@ -52,6 +52,8 @@ jobs:
         run: |
           mkdir _site
           cp index.html style.css app.js clock.js json-view.js _site/
+          # Bundled font plus its license (the OFL requires shipping it along).
+          cp -r fonts _site/
 
       - uses: actions/configure-pages@v5
 

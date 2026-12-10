@@ -7,8 +7,23 @@
      .editor – the JSON lines; font size and line height are set by fit() in
                app.js through the custom properties --fs and --lh
 
-   Only locally installed fonts are used (DejaVu Sans Mono ships with the kiosk
-   image), so the page works without internet access. */
+   The font (Fira Code) is bundled in fonts/ and served together with the
+   page – no Google Fonts or other CDN – so the page works without any
+   third-party requests and looks the same on every device. */
+
+/* Fira Code 6.2, Regular only (it is the only weight used). Converted from the
+   official TTF to WOFF2 (~100 KB). License: SIL OFL 1.1, see
+   fonts/FiraCode-OFL.txt. No local() source on purpose: the bundled file is
+   always used, so every device renders exactly the same glyphs and metrics.
+   font-display: block hides the text for a moment instead of flashing a
+   fallback font; app.js additionally waits for the font before measuring. */
+@font-face {
+  font-family: "Fira Code";
+  src: url("fonts/FiraCode-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
 
 :root {
   /* Page background. The stage is transparent, so there is no visible edge
@@ -27,9 +42,10 @@
   --null: #f7768e;     /* null               */
   --punct: #565f89;    /* { } : ,            */
 
-  /* First available monospace font wins. DejaVu Sans Mono is listed first so
-     a desktop preview looks like the kiosk. */
-  --mono: "DejaVu Sans Mono", "JetBrains Mono", "Fira Code", monospace;
+  /* Bundled Fira Code (see @font-face above). Fira Code has no emoji, so the
+     moon phase symbols come from the system's emoji font via the normal
+     font fallback. */
+  --mono: "Fira Code", monospace;
 }
 
 /* Reset browser defaults; sizes include padding and borders. */

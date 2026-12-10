@@ -76,15 +76,17 @@ All values refer to the **time zone of the device showing the page**.
   the full second, so the seconds change exactly when they should.
 - The font size is chosen automatically: the largest size at which every line
   fits without wrapping. Leftover vertical space goes into the line height.
-- No network access is needed after loading: no web fonts, no CDN, no API.
-  The font is *DejaVu Sans Mono* (installed on the kiosk) with fallbacks.
+- No third-party requests: the font is bundled in the repository and served
+  with the page – no Google Fonts, no CDN, no API. After loading, the page
+  needs no network at all.
 
 ## Project layout
 
 | File | Purpose |
 |---|---|
 | `index.html` | Page skeleton: stage + editor container |
-| `style.css` | Layout (33 : 57 stage) and syntax colors |
+| `style.css` | Layout (33 : 57 stage), font and syntax colors |
+| `fonts/` | Bundled [Fira Code](https://github.com/tonsky/FiraCode) 6.2 Regular (WOFF2) and its license |
 | `app.js` | Browser entry point: render loop and font fitting (DOM code) |
 | `clock.js` | Pure date/time logic, builds the JSON object |
 | `json-view.js` | Pure rendering of an object into highlighted JSON lines |
@@ -131,6 +133,16 @@ On the kiosk, set the display URL to `https://dlehmann.github.io/clock/`
   the `height` formula).
 - **Colors**: CSS custom properties at the top of `style.css`.
 
+## Font
+
+[Fira Code](https://github.com/tonsky/FiraCode) 6.2 by The Fira Code Project
+Authors, Regular weight, converted from the official TTF to WOFF2. Only this
+one file is bundled because no other weight is used. Fira Code contains no
+emoji; the moon phase symbols come from the system's emoji font.
+
 ## License
 
-[MIT](LICENSE) © 2026 Dennis Lehmann
+Code: [MIT](LICENSE) © 2026 Dennis Lehmann
+
+Font: Fira Code is licensed under the
+[SIL Open Font License 1.1](fonts/FiraCode-OFL.txt).

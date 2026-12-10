@@ -109,7 +109,13 @@ function tick() {
 // Force a refit on the next tick when the viewport changes.
 window.addEventListener("resize", () => { lastFitKey = ""; });
 
-// Wait until fonts are loaded before the first measurement, otherwise fit()
-// would measure a fallback font. (The page only uses locally installed fonts,
-// so this resolves almost immediately.)
-(document.fonts ? document.fonts.ready : Promise.resolve()).then(tick);
+// Load the bundled font before the first measurement, otherwise fit() would
+// measure the fallback font and pick a wrong size.
+// document.fonts.ready alone is not enough: a web font is only requested once
+// text uses it, and the editor is still empty at this point. load() requests
+// it explicitly. If loading fails (e.g. file missing), start anyway with the
+// fallback font – a running clock beats a blank screen.
+const fontLoaded = document.fonts
+  ? document.fonts.load('1em "Fira Code"').catch(() => {})
+  : Promise.resolve();
+fontLoaded.then(tick);
