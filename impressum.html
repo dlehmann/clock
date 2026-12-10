@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<!-- Legal notice (Impressum) and privacy policy (Datenschutz).
+     The text is German on purpose: both are required by German law and
+     address German visitors. Structure and wording follow the legal pages of
+     the other projects; only the styling matches this clock.
+     Linked from the footer of index.html (#impressum and #datenschutz). -->
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Impressum &amp; Datenschutz – now.json</title>
+  <link rel="preload" href="fonts/FiraCode-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <style>
+    /* Same bundled font as the clock (see style.css); no third-party requests. */
+    @font-face {
+      font-family: "Fira Code";
+      src: url("fonts/FiraCode-Regular.woff2") format("woff2");
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;   /* text pages: show the fallback font immediately */
+    }
+
+    /* Colors taken from the clock's syntax highlighting palette. */
+    :root {
+      color-scheme: dark;
+      --bg: #000;
+      --line: #1d2338;
+      --text: #c0caf5;
+      --muted: #7f88b0;
+      --heading: #ffffff;
+      --accent: #7aa2f7;   /* key color of the clock */
+      --string: #9ece6a;   /* string color of the clock */
+      --punct: #565f89;
+      --mono: "Fira Code", monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html { height: 100%; }
+    body {
+      margin: 0; min-height: 100%; display: flex; flex-direction: column;
+      background: var(--bg); color: var(--text);
+      font: 15px/1.7 var(--mono);
+    }
+    a { color: var(--accent); text-underline-offset: 3px; }
+    .wrap { max-width: 860px; margin: 0 auto; padding: 0 20px; width: 100%; }
+
+    /* Sticky top bar: back to the clock. */
+    header.nav {
+      position: sticky; top: 0; z-index: 10;
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--line);
+    }
+    header.nav .wrap { display: flex; align-items: center; padding: 14px 20px; }
+    .logo { color: var(--string); text-decoration: none; font-size: 15px; }
+    .logo .p { color: var(--punct); }
+    .close { margin-left: auto; color: var(--muted); text-decoration: none; font-size: 14px; }
+    .close:hover { color: var(--heading); }
+
+    main { flex: 1; padding: 56px 0; }
+    /* Small comment-style label above each heading, like "// legal". */
+    .eyebrow { color: var(--punct); font-size: 13px; letter-spacing: 0.08em; margin: 0 0 10px; }
+    h1 { color: var(--heading); font-size: 24px; font-weight: 400; margin: 0 0 24px; }
+    h2 { color: var(--accent); font-size: 16px; font-weight: 400; margin: 24px 0 4px; }
+    address { font-style: normal; }
+    p { margin: 0; }
+    .text p { margin: 0 0 12px; max-width: 52em; color: var(--muted); }
+    section + section { margin-top: 52px; padding-top: 52px; border-top: 1px solid var(--line); }
+    /* Jumping to #impressum / #datenschutz must not hide the heading behind
+       the sticky header bar. */
+    section { scroll-margin-top: 64px; }
+  </style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="logo" href="./"><span class="p">{</span> now.json <span class="p">}</span></a>
+    <a class="close" href="./" title="Schließen" aria-label="Schließen">X schließen</a>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <section id="impressum">
+      <p class="eyebrow">// legal</p>
+      <h1>Impressum</h1>
+      <h2>Angaben gemäß § 5 DDG</h2>
+      <address>
+        Dennis Lehmann<br>
+        c/o Autorenglück #92960<br>
+        Albert-Einstein-Straße 47<br>
+        02977 Hoyerswerda
+      </address>
+
+      <h2>Kontakt</h2>
+      <p>Fax: +49 201 85974557</p>
+      <p>E-Mail: <a href="mailto:mail@dennis-lehmann.de">mail@dennis-lehmann.de</a></p>
+    </section>
+
+    <section id="datenschutz" class="text">
+      <p class="eyebrow">// privacy</p>
+      <h1>Datenschutz</h1>
+
+      <h2>Verantwortlicher</h2>
+      <p>Verantwortlich für diese Website ist Dennis Lehmann (Anschrift und Kontakt siehe
+        <a href="#impressum">Impressum</a>). Fragen zum Datenschutz richten Sie bitte an
+        <a href="mailto:mail@dennis-lehmann.de">mail@dennis-lehmann.de</a>.</p>
+
+      <h2>Hosting bei GitHub Pages</h2>
+      <p>Diese Website wird bei GitHub Pages gehostet, einem Dienst der GitHub, Inc., 88 Colin P. Kelly Jr. Street,
+        San Francisco, CA 94107, USA. Beim Aufruf der Seiten verarbeitet GitHub technisch notwendige Zugriffsdaten,
+        insbesondere Ihre IP-Adresse, und speichert sie nach eigenen Angaben aus Sicherheitsgründen in Server-Logs.
+        Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO; das berechtigte Interesse liegt in einer sicheren und stabilen
+        Bereitstellung der Website.</p>
+      <p>Dabei können Daten in die USA übermittelt werden. GitHub ist unter dem EU-US Data Privacy Framework
+        zertifiziert, für das die EU-Kommission einen Angemessenheitsbeschluss (Art. 45 DSGVO) erlassen hat. Näheres
+        steht im <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub
+        General Privacy Statement</a>.</p>
+
+      <h2>Uhrzeit wird lokal berechnet</h2>
+      <p>Datum, Uhrzeit, Zeitzone und alle anderen angezeigten Werte werden ausschließlich in Ihrem Browser aus der
+        Systemzeit Ihres Geräts berechnet. Dabei werden keine Daten an mich oder an Dritte übertragen.</p>
+
+      <h2>Keine Cookies, kein Tracking</h2>
+      <p>Diese Website setzt keine Cookies, verwendet keine Analyse- oder Tracking-Werkzeuge und lädt keine Inhalte von
+        fremden Servern (etwa Schriften oder Skripte). Ich selbst erhebe oder speichere keine personenbezogenen Daten.</p>
+
+      <h2>Kontakt per E-Mail</h2>
+      <p>Wenn Sie mir eine E-Mail schreiben, verarbeite ich Ihre Angaben nur, um Ihre Anfrage zu beantworten
+        (Art. 6 Abs. 1 lit. f DSGVO), und lösche sie, sobald sie dafür nicht mehr benötigt werden.</p>
+
+      <h2>Ihre Rechte</h2>
+      <p>Sie haben das Recht auf Auskunft (Art. 15 DSGVO), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung
+        der Verarbeitung (Art. 18), Datenübertragbarkeit (Art. 20) und Widerspruch gegen die Verarbeitung (Art. 21).
+        Außerdem können Sie sich bei einer Datenschutz-Aufsichtsbehörde beschweren (Art. 77 DSGVO).</p>
+    </section>
+  </div>
+</main>
+
+</body>
+</html>

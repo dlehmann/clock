@@ -76,6 +76,9 @@ All values refer to the **time zone of the device showing the page**.
   the full second, so the seconds change exactly when they should.
 - The font size is chosen automatically: the largest size at which every line
   fits without wrapping. Leftover vertical space goes into the line height.
+- Links to the legal notice and privacy policy sit in a small footer *below*
+  the clock, so they only show up after scrolling down. Without a mouse
+  (e.g. on the kiosk) the scrollbar is hidden.
 - No third-party requests: the font is bundled in the repository and served
   with the page – no Google Fonts, no CDN, no API. After loading, the page
   needs no network at all.
@@ -84,7 +87,8 @@ All values refer to the **time zone of the device showing the page**.
 
 | File | Purpose |
 |---|---|
-| `index.html` | Page skeleton: stage + editor container |
+| `index.html` | Page skeleton: stage + editor container, legal footer below the fold |
+| `impressum.html` | Legal notice and privacy policy (German, required for the public site) |
 | `style.css` | Layout (33 : 57 stage), font and syntax colors |
 | `fonts/` | Bundled [Fira Code](https://github.com/tonsky/FiraCode) 6.2 Regular (WOFF2) and its license |
 | `app.js` | Browser entry point: render loop and font fitting (DOM code) |

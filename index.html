@@ -11,12 +11,24 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!-- The stage keeps the physical aspect ratio of the kiosk display
-       (33 x 57 cm, portrait) and is scaled to fit any screen. -->
-  <main class="stage">
-    <!-- Filled by app.js once per second with one <div class="ln"> per JSON line. -->
-    <div class="editor" id="editor"></div>
-  </main>
+  <!-- Exactly one viewport high: the clock fills the screen. Anything after it
+       is only reachable by scrolling down. -->
+  <div class="screen">
+    <!-- The stage keeps the physical aspect ratio of the kiosk display
+         (33 x 57 cm, portrait) and is scaled to fit the screen. -->
+    <main class="stage">
+      <!-- Filled by app.js once per second with one <div class="ln"> per JSON line. -->
+      <div class="editor" id="editor"></div>
+    </main>
+  </div>
+
+  <!-- Legal links below the fold: invisible on the kiosk (nobody scrolls
+       there), but reachable for visitors of the public website. -->
+  <footer class="legal">
+    <a href="impressum.html#impressum" lang="de">Impressum</a>
+    <span class="sep" aria-hidden="true">·</span>
+    <a href="impressum.html#datenschutz" lang="de">Datenschutz</a>
+  </footer>
 
   <!-- ES module: imports clock.js and json-view.js. Requires the page to be
        served over HTTP(S); browsers block modules from file:// URLs. -->
