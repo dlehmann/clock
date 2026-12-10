@@ -1,5 +1,10 @@
 # Tests every push and pull request; deploys the site to GitHub Pages
 # (https://dlehmann.github.io/clock/) when the tests pass on master.
+#
+# Pipeline: test → build (collect + upload site) → deploy
+# Upload and deployment run in separate jobs on purpose: when both run in the
+# same job, deploy-pages can query the artifact before it is registered and
+# fails with "No artifacts named github-pages were found".
 
 name: Test & deploy
 
@@ -28,21 +33,11 @@ jobs:
       # Uses Node's built-in test runner; there is nothing to install.
       - run: npm test
 
-  deploy:
-    # Never deploy from pull requests or when the tests failed.
+  build:
+    # Never publish from pull requests or when the tests failed.
     needs: test
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
-
-    # Minimal permissions required by actions/deploy-pages.
-    permissions:
-      pages: write
-      id-token: write
-
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-
     steps:
       - uses: actions/checkout@v5
 
@@ -57,9 +52,25 @@ jobs:
 
       - uses: actions/configure-pages@v5
 
+      # Stores _site as the "github-pages" artifact of this run.
       - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
 
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+
+    # Minimal permissions required by actions/deploy-pages.
+    permissions:
+      pages: write
+      id-token: write
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      # Publishes the artifact uploaded by the build job.
       - id: deployment
         uses: actions/deploy-pages@v4
