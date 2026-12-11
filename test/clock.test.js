@@ -10,7 +10,8 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  Fixed, pad, utcOffset, isoWeek, dayOfYear, elapsedPercent, isDst,
+  Fixed, pad, utcOffset, isoWeek, dayOfYear, isLeapYear, elapsedPercent, PROGRESS_DIGITS, isDst,
+  progressIntervals, nextPercentStep, msUntilNextChange,
   moonPhase, MOON_PHASES, snapshot,
 } from "../clock.js";
 
@@ -73,6 +74,31 @@ describe("isoWeek", () => {
   });
 });
 
+describe("isLeapYear", () => {
+  test("every 4th year is a leap year", () => {
+    assert.equal(isLeapYear(2024), true);
+    assert.equal(isLeapYear(2028), true);
+  });
+  test("other years are not", () => {
+    assert.deepEqual([2025, 2026, 2027].map(isLeapYear), [false, false, false]);
+  });
+  test("full centuries are not – unless divisible by 400", () => {
+    assert.equal(isLeapYear(1900), false);
+    assert.equal(isLeapYear(2100), false);
+    assert.equal(isLeapYear(2000), true);
+    assert.equal(isLeapYear(2400), true);
+  });
+  test("agrees with the number of days in the year", () => {
+    for (let y = 1990; y <= 2110; y++) {
+      assert.equal(isLeapYear(y), dayOfYear(local(y, 12, 31)) === 366, `year ${y}`);
+    }
+  });
+  test("is part of the calendar group", () => {
+    assert.equal(snapshot(local(2026, 12, 10)).calendar.isLeapYear, false);
+    assert.equal(snapshot(local(2028, 2, 29)).calendar.isLeapYear, true);
+  });
+});
+
 describe("dayOfYear", () => {
   test("Jan 1st is day 1", () => {
     assert.equal(dayOfYear(local(2026, 1, 1, 0, 0, 1)), 1);
@@ -93,15 +119,132 @@ describe("dayOfYear", () => {
 describe("elapsedPercent", () => {
   const start = new Date(0), end = new Date(1000);
   test("is 0 at the start", () => {
-    assert.equal(elapsedPercent(start, start, end), 0);
+    assert.equal(elapsedPercent(start, start, end, 3), 0);
   });
   test("is 50 halfway", () => {
-    assert.equal(elapsedPercent(new Date(500), start, end), 50);
+    assert.equal(elapsedPercent(new Date(500), start, end, 3), 50);
+  });
+  test("keeps the requested number of decimals", () => {
+    assert.equal(elapsedPercent(new Date(123_456_789), start, new Date(1e9), 3), 12.345);
+    assert.equal(elapsedPercent(new Date(123_456_789), start, new Date(1e9), 6), 12.345678);
   });
   test("is truncated, never rounded up to 100 before the end", () => {
-    // 99.9999 % elapsed (Date has whole milliseconds, hence the longer interval)
-    assert.equal(elapsedPercent(new Date(999_999), start, new Date(1_000_000)), 99.99);
-    assert.equal(elapsedPercent(local(2026, 12, 10, 23, 59, 59, 999), local(2026, 12, 10), local(2026, 12, 11)), 99.99);
+    // 99.999999 % elapsed (Date has whole milliseconds, hence the long interval)
+    assert.equal(elapsedPercent(new Date(99_999_999), start, new Date(1e8), 3), 99.999);
+    assert.equal(elapsedPercent(local(2026, 12, 10, 23, 59, 59, 999), local(2026, 12, 10), local(2026, 12, 11), 3), 99.999);
+  });
+  test("is exact where floating point is not", () => {
+    // 03:00:54 is exactly 12.5625 % of a day, but in binary floating point
+    // 10854000 / 86400000 * 1e6 is 125624.99999999999.
+    assert.equal(elapsedPercent(new Date(10_854_000), start, new Date(86_400_000), 4), 12.5625);
+    assert.equal(elapsedPercent(local(2026, 12, 10, 3, 0, 54), local(2026, 12, 10), local(2026, 12, 11), 4), 12.5625);
+  });
+  test("is exact with 6 decimals over a whole year", () => {
+    // Reference: exact integer arithmetic on the same milliseconds.
+    const [ys, ye] = [local(2026, 1, 1), local(2027, 1, 1)];
+    const len = BigInt(ye - ys);
+    for (let ms = 0; ms < 31_536_000_000; ms += 9_876_543) {
+      const expected = Number((BigInt(ms) * 100_000_000n) / len) / 1e6;
+      assert.equal(elapsedPercent(new Date(+ys + ms), ys, ye, 6), expected, `at +${ms} ms`);
+    }
+  });
+});
+
+describe("progressIntervals", () => {
+  test("day runs from local midnight to the next local midnight", () => {
+    const { day } = progressIntervals(local(2026, 12, 10, 15, 30));
+    assert.deepEqual(day, [local(2026, 12, 10), local(2026, 12, 11)]);
+  });
+  test("day is 23 h / 25 h long on DST switch days", () => {
+    const len = (d) => { const [s, e] = progressIntervals(d).day; return (e - s) / 3600e3; };
+    assert.equal(len(local(2026, 3, 29, 12)), 23);
+    assert.equal(len(local(2026, 10, 25, 12)), 25);
+    assert.equal(len(local(2026, 12, 10, 12)), 24);
+  });
+  test("year runs from Jan 1st to the next Jan 1st", () => {
+    assert.deepEqual(progressIntervals(local(2026, 12, 10)).year, [local(2026, 1, 1), local(2027, 1, 1)]);
+  });
+});
+
+describe("nextPercentStep", () => {
+  const day = [new Date(0), new Date(86_400_000)];          // a 24 h interval
+  const year = [local(2026, 1, 1), local(2027, 1, 1)];      // 365 days
+
+  test("day with 3 decimals: steps of 864 ms", () => {
+    assert.equal(nextPercentStep(new Date(0), ...day, 3), 864);
+    assert.equal(nextPercentStep(new Date(864), ...day, 3), 1728);
+  });
+  test("year with 5 decimals: steps of 3153.6 ms (rounded up to whole ms)", () => {
+    assert.equal(nextPercentStep(year[0], ...year, 5) - +year[0], 3154);
+    assert.equal(nextPercentStep(new Date(+year[0] + 3154), ...year, 5) - +year[0], 6308);   // 2 × 3153.6 = 6307.2
+  });
+  test("year with 6 decimals: steps of 315.36 ms (rounded up to whole ms)", () => {
+    assert.equal(nextPercentStep(year[0], ...year, 6) - +year[0], 316);
+    assert.equal(nextPercentStep(new Date(+year[0] + 316), ...year, 6) - +year[0], 631);   // 2 × 315.36 = 630.72
+  });
+  test("day with 5 decimals: steps of 8.64 ms (rounded up to whole ms)", () => {
+    assert.equal(nextPercentStep(new Date(0), ...day, 5), 9);
+    assert.equal(nextPercentStep(new Date(9), ...day, 5), 18);   // 2 × 8.64 = 17.28
+  });
+  test("25-hour day with 3 decimals: steps of 900 ms", () => {
+    const [s, e] = progressIntervals(local(2026, 10, 25, 12)).day;
+    assert.equal(nextPercentStep(s, s, e, 3) - +s, 900);
+  });
+
+  // At the returned moment the displayed value has changed – and one
+  // millisecond earlier it has not, so no value is skipped or shown late.
+  const checkExact = ([start, end], digits, from, to, stride) => {
+    for (let t = from; t < to; t += stride) {
+      const d = new Date(t);
+      const next = nextPercentStep(d, start, end, digits);
+      assert.ok(next > t, `next step ${next} not after ${t}`);
+      assert.notEqual(elapsedPercent(new Date(next), start, end, digits), elapsedPercent(d, start, end, digits), `no change at ${next}`);
+      assert.equal(elapsedPercent(new Date(next - 1), start, end, digits), elapsedPercent(d, start, end, digits), `changed before ${next}`);
+    }
+  };
+  test("is exact for the day (5 decimals)", () => {
+    checkExact(day, 5, 0, 20_000, 3);
+  });
+  test("is exact for the day (3 decimals)", () => {
+    checkExact(day, 3, 0, 20_000, 7);
+  });
+  test("is exact for the year (5 decimals), sampled over the whole year", () => {
+    checkExact(year, 5, +year[0], +year[1], 99_999_989);
+  });
+  test("is exact for the year (6 decimals), sampled over the whole year", () => {
+    checkExact(year, 6, +year[0], +year[1], 99_999_989);
+  });
+});
+
+describe("msUntilNextChange", () => {
+  const expected = (d) => {
+    const { day, year } = progressIntervals(d);
+    return Math.min(
+      Math.floor(+d / 1000) * 1000 + 1000,
+      nextPercentStep(d, ...day, PROGRESS_DIGITS.day),
+      nextPercentStep(d, ...year, PROGRESS_DIGITS.year),
+    ) - +d;
+  };
+
+  test("uses 5 decimals for day and year", () => {
+    assert.deepEqual(PROGRESS_DIGITS, { day: 5, year: 5 });
+  });
+  test("at midnight: the first day step (8.64 ms → 9) beats second and year step", () => {
+    assert.equal(msUntilNextChange(local(2027, 1, 1)), 9);
+  });
+  test("is the earliest of next second, next day step and next year step", () => {
+    for (let t = Date.parse("2026-12-10T10:00:00Z"); t < Date.parse("2026-12-10T10:00:05Z"); t += 13) {
+      assert.equal(msUntilNextChange(new Date(t)), expected(new Date(t)));
+    }
+  });
+  test("is always between 1 ms and one day step (9 ms)", () => {
+    for (let t = Date.parse("2026-12-10T10:00:00Z"); t < Date.parse("2026-12-10T10:00:05Z"); t += 13) {
+      const ms = msUntilNextChange(new Date(t));
+      assert.ok(ms >= 1 && ms <= 9, `${ms} ms at ${new Date(t).toISOString()}`);
+    }
+  });
+  test("crosses midnight correctly", () => {
+    assert.ok(msUntilNextChange(local(2026, 12, 10, 23, 59, 59, 950)) <= 50);
   });
 });
 
@@ -157,7 +300,7 @@ describe("snapshot", () => {
     assert.deepEqual(Object.keys(s), ["date", "time", "calendar", "progress", "timestamp", "timezone"]);
     assert.deepEqual(Object.keys(s.date), ["formatted", "d", "m", "y"]);
     assert.deepEqual(Object.keys(s.time), ["formatted", "h", "m", "s"]);
-    assert.deepEqual(Object.keys(s.calendar), ["weekday", "week", "dayOfYear", "isWeekend", "moon"]);
+    assert.deepEqual(Object.keys(s.calendar), ["weekday", "week", "dayOfYear", "isWeekend", "isLeapYear", "moon"]);
     assert.deepEqual(Object.keys(s.progress), ["day", "year"]);
     assert.deepEqual(Object.keys(s.timestamp), ["unix", "local", "utc"]);
     assert.deepEqual(Object.keys(s.timezone), ["name", "offset", "dst"]);
@@ -208,22 +351,34 @@ describe("snapshot", () => {
       return { day: day.text, year: year.text };
     };
 
-    test("noon on a normal day is 50.00 %", () => {
-      assert.equal(p(local(2026, 12, 10, 12)).day, "50.00");
+    test("noon on a normal day is 50.000 %", () => {
+      assert.equal(p(local(2026, 12, 10, 12)).day, "50.00000");
     });
-    test("starts at 0.00 at New Year's midnight", () => {
-      assert.deepEqual(p(local(2027, 1, 1)), { day: "0.00", year: "0.00" });
+    test("day and year have 5 decimals, including trailing zeros", () => {
+      assert.match(p(local(2026, 12, 10, 12)).day, /^\d{1,2}\.\d{5}$/);
+      assert.match(p(local(2026, 12, 10, 12)).year, /^\d{1,2}\.\d{5}$/);
+      assert.equal(p(local(2026, 12, 10, 6)).day, "25.00000");
     });
-    test("ends at 99.99, never 100.00", () => {
-      assert.deepEqual(p(local(2026, 12, 31, 23, 59, 59)), { day: "99.99", year: "99.99" });
+    test("starts at 0.00000 at New Year's midnight", () => {
+      assert.deepEqual(p(local(2027, 1, 1)), { day: "0.00000", year: "0.00000" });
+    });
+    test("last full second of the year", () => {
+      // day: 86399 / 86400 = 99.99884 %, year: 31535999 / 31536000 = 99.9999968 %
+      assert.deepEqual(p(local(2026, 12, 31, 23, 59, 59)), { day: "99.99884", year: "99.99999" });
+    });
+    test("never shows 100, even 1 ms before midnight", () => {
+      assert.deepEqual(p(local(2026, 12, 31, 23, 59, 59, 999)), { day: "99.99999", year: "99.99999" });
+    });
+    test("day progress changes every second (resolution 8.64 ms)", () => {
+      assert.notEqual(p(local(2026, 12, 10, 12, 0, 0)).day, p(local(2026, 12, 10, 12, 0, 1)).day);
     });
     test("23-hour day (spring forward): halfway is 11.5 h after midnight", () => {
       // Midnight 2026-03-29 CET = 2026-03-28T23:00Z; +11.5 h = 10:30Z.
-      assert.equal(p(new Date("2026-03-29T10:30:00Z")).day, "50.00");
+      assert.equal(p(new Date("2026-03-29T10:30:00Z")).day, "50.00000");
     });
     test("25-hour day (fall back): halfway is 12.5 h after midnight", () => {
       // Midnight 2026-10-25 CEST = 2026-10-24T22:00Z; +12.5 h = 10:30Z.
-      assert.equal(p(new Date("2026-10-25T10:30:00Z")).day, "50.00");
+      assert.equal(p(new Date("2026-10-25T10:30:00Z")).day, "50.00000");
     });
     test("never runs backwards during the repeated hour in October", () => {
       let prev = -1;

@@ -1,39 +1,56 @@
 // Browser entry point.
 //
 // Responsibilities (everything that needs the DOM lives here):
-//   1. Once per second: build the clock object (clock.js), turn it into
-//      highlighted JSON lines (json-view.js) and put them into the page.
+//   1. Whenever a displayed value changes (every 8.64 ms, driven by the
+//      5 decimals of progress.day): build the clock object (clock.js), turn
+//      it into highlighted JSON lines (json-view.js) and update the page.
 //   2. Scale the font so that the JSON document fills the 33:57 stage as
 //      completely as possible without any line overflowing.
 //
 // The pure logic is kept in separate modules so it can be unit-tested in Node
 // without a browser (see test/).
 
-import { snapshot } from "./clock.js";
+import { snapshot, msUntilNextChange } from "./clock.js";
 import { buildLines } from "./json-view.js";
 
 // Container that receives the rendered lines (see index.html).
 const editor = document.getElementById("editor");
 
+// HTML of the lines currently on screen, index = line number - 1. Used to
+// touch only the lines whose content actually changed.
+let shownHtml = [];
+
 /**
- * Replaces the editor content with the given lines.
+ * Shows the given lines in the editor.
  *
- * Each line becomes a two-column grid row: the line number ("gutter") and the
- * code itself. The nesting depth is passed to CSS as a custom property so the
+ * Each line is a two-column grid row: the line number ("gutter") and the code
+ * itself. The nesting depth is passed to CSS as a custom property so the
  * indentation is done by the stylesheet and not by literal spaces.
  *
- * Rebuilding the whole document once per second is cheap (~35 short lines),
- * even on a Raspberry Pi 2, and keeps the code much simpler than patching
- * individual text nodes.
+ * The page is updated over 100 times per second, but usually only a few lines
+ * change (progress.day, and once per second the time lines). Replacing just
+ * those lines keeps the work small enough for a Raspberry Pi 2. The whole
+ * document is only rebuilt when the number of lines changes (in practice: on
+ * the first call).
  *
  * @param {{depth: number, html: string}[]} lines output of buildLines()
  */
 function render(lines) {
-  editor.innerHTML = lines.map((l, i) =>
-    `<div class="ln">` +
-    `<span class="no">${i + 1}</span>` +
-    `<span class="code" style="--indent:${l.depth}">${l.html}</span></div>`
-  ).join("");
+  if (lines.length !== shownHtml.length) {
+    editor.innerHTML = lines.map((l, i) =>
+      `<div class="ln">` +
+      `<span class="no">${i + 1}</span>` +
+      `<span class="code" style="--indent:${l.depth}">${l.html}</span></div>`
+    ).join("");
+  } else {
+    lines.forEach((l, i) => {
+      if (l.html !== shownHtml[i]) {
+        // .ln > .code is the second child of the i-th line.
+        editor.children[i].lastElementChild.innerHTML = l.html;
+      }
+    });
+  }
+  shownHtml = lines.map((l) => l.html);
 }
 
 /**
@@ -81,7 +98,8 @@ function fit() {
 let lastFitKey = "";
 
 /**
- * Renders the current time and schedules itself for the next full second.
+ * Renders the current time and schedules itself for the moment the next
+ * displayed value changes.
  */
 function tick() {
   const data = snapshot(new Date());
@@ -100,10 +118,11 @@ function tick() {
     lastFitKey = fitKey;
   }
 
-  // setTimeout(…, 1000) would slowly drift and the seconds would change at a
-  // random point within the real second. Instead, wait exactly until the next
-  // full second (+5 ms so we are safely past it).
-  setTimeout(tick, 1000 - (Date.now() % 1000) + 5);
+  // A fixed interval would drift and change the values at random points in
+  // time. Instead, ask clock.js when the next value changes (next full second
+  // or next step of a progress value, whichever comes first) and wake up just
+  // after that moment (+2 ms safety margin for timer inaccuracy).
+  setTimeout(tick, msUntilNextChange(new Date()) + 2);
 }
 
 // Force a refit on the next tick when the viewport changes.

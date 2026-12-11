@@ -84,16 +84,96 @@ export function dayOfYear(d) {
 }
 
 /**
- * Share of the interval [start, end) that has elapsed at d, in percent.
+ * Whether the given year is a leap year in the Gregorian calendar: every 4th
+ * year, except full centuries – unless they are divisible by 400.
+ * So 2024 and 2000 are leap years, 2026 and 2100 are not.
+ */
+export function isLeapYear(year) {
+  return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+}
+
+/**
+ * Decimals of the progress values. One step of the last decimal lasts
+ *   day:  24 h / 10^7 = 8.64 ms
+ *   year: 365 d / 10^7 ≈ 3.15 s
+ */
+export const PROGRESS_DIGITS = { day: 5, year: 5 };
+
+/**
+ * Index of the current step: floor(elapsed / length · 10^(digits+2)).
+ *
+ * Calculated with BigInt on whole milliseconds, i.e. exactly. Floating point
+ * is not good enough here: with 5 decimals for a year the scaled value is
+ * around 10^7, where doubles are only precise to ~10^-9, while a millisecond
+ * can lie as close as 3·10^-11 to a step boundary.
+ * (Plain floats would e.g. also turn the exact 12.5625 % at 03:00:54 into
+ * 125624.99999999999 → 12.5624.)
+ */
+function stepIndex(d, start, end, digits) {
+  const scale = 10n ** BigInt(digits + 2);   // +2: ratio → percent
+  return (BigInt(d - start) * scale) / BigInt(end - start);   // BigInt division truncates
+}
+
+/**
+ * Share of the interval [start, end) that has elapsed at d, in percent,
+ * truncated (not rounded) to `digits` decimals – so it never shows 100.000
+ * while the interval is not over yet.
  *
  * Based on real elapsed time instead of the wall clock, so days with 23 or 25
  * hours (DST switch) progress evenly and never run backwards.
- *
- * The result is truncated (not rounded) to 2 decimals, so it never shows
- * 100.00 while the interval is not over yet.
  */
-export function elapsedPercent(d, start, end) {
-  return Math.floor(((d - start) / (end - start)) * 10000) / 100;
+export function elapsedPercent(d, start, end, digits) {
+  return Number(stepIndex(d, start, end, digits)) / 10 ** digits;
+}
+
+/**
+ * The intervals the progress values refer to: today and this year, each from
+ * local midnight to the next local midnight.
+ *
+ * Using the Date constructor (instead of adding 24 h) yields correct
+ * boundaries on 23 h and 25 h days (DST switch).
+ *
+ * @returns {{day: [Date, Date], year: [Date, Date]}}
+ */
+export function progressIntervals(d) {
+  const y = d.getFullYear(), m = d.getMonth(), day = d.getDate();
+  return {
+    day: [new Date(y, m, day), new Date(y, m, day + 1)],
+    year: [new Date(y, 0, 1), new Date(y + 1, 0, 1)],
+  };
+}
+
+/**
+ * Timestamp (ms) at which elapsedPercent(…, start, end, digits) shows its next
+ * value: the first whole millisecond at or after the start of the next step.
+ * Exact (BigInt), so at the returned moment the value has really changed and
+ * one millisecond earlier it has not.
+ */
+export function nextPercentStep(d, start, end, digits) {
+  const scale = 10n ** BigInt(digits + 2);
+  const length = BigInt(end - start);
+  const next = stepIndex(d, start, end, digits) + 1n;
+  const offset = (next * length + scale - 1n) / scale;   // ceil(next · length / scale)
+  return start.getTime() + Number(offset);
+}
+
+/**
+ * Milliseconds from d until the next change of any displayed value.
+ *
+ * Candidates:
+ *   - the next full second (time, timestamps, …)
+ *   - the next step of each progress value (progress.day: every 8.64 ms,
+ *     progress.year: every ~3.15 s)
+ * The display only has to be redrawn at these moments; redrawing more often
+ * would show identical content, redrawing less often would skip values.
+ */
+export function msUntilNextChange(d) {
+  const t = d.getTime();
+  const nextSecond = Math.floor(t / 1000) * 1000 + 1000;
+  const intervals = progressIntervals(d);
+  const nextSteps = Object.entries(PROGRESS_DIGITS).map(([name, digits]) =>
+    nextPercentStep(d, ...intervals[name], digits));
+  return Math.min(nextSecond, ...nextSteps) - t;
 }
 
 /**
@@ -156,10 +236,7 @@ export function moonPhase(d) {
 export function snapshot(d) {
   const time = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
   const y = d.getFullYear();
-  // Local midnight today and tomorrow. Using the Date constructor (instead of
-  // adding 24 h) yields correct boundaries on 23 h and 25 h days.
-  const midnight = new Date(y, d.getMonth(), d.getDate());
-  const nextMidnight = new Date(y, d.getMonth(), d.getDate() + 1);
+  const intervals = progressIntervals(d);
 
   return {
     date: {
@@ -179,11 +256,12 @@ export function snapshot(d) {
       week: isoWeek(d),
       dayOfYear: dayOfYear(d),
       isWeekend: d.getDay() === 0 || d.getDay() === 6,   // Sunday = 0, Saturday = 6
+      isLeapYear: isLeapYear(d.getFullYear()),
       moon: moonPhase(d),
     },
     progress: {
-      day: new Fixed(elapsedPercent(d, midnight, nextMidnight), 2),
-      year: new Fixed(elapsedPercent(d, new Date(y, 0, 1), new Date(y + 1, 0, 1)), 2),
+      day: new Fixed(elapsedPercent(d, ...intervals.day, PROGRESS_DIGITS.day), PROGRESS_DIGITS.day),
+      year: new Fixed(elapsedPercent(d, ...intervals.year, PROGRESS_DIGITS.year), PROGRESS_DIGITS.year),
     },
     timestamp: {
       // Seconds since 1970-01-01T00:00:00Z (leap seconds are ignored by

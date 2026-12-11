@@ -26,11 +26,12 @@ Built for a wall-mounted kiosk display (Raspberry Pi + Chromium) with a
     "week": "2026-W50",
     "dayOfYear": 344,
     "isWeekend": false,
+    "isLeapYear": false,
     "moon": "🌑 Neumond"
   },
   "progress": {
-    "day": 93.76,
-    "year": 94.22
+    "day": 93.76504,
+    "year": 94.22971
   },
   "timestamp": {
     "unix": 1796938217,
@@ -57,8 +58,9 @@ Built for a wall-mounted kiosk display (Raspberry Pi + Chromium) with a
 | `calendar.week` | ISO 8601 week, e.g. `2026-W50`. Includes the week-based year, which can differ from the calendar year around New Year (2027-01-01 is in `2026-W53`). |
 | `calendar.dayOfYear` | 1 … 365 (366) |
 | `calendar.isWeekend` | `true` on Saturday and Sunday |
+| `calendar.isLeapYear` | Gregorian rule: every 4th year, but not full centuries unless divisible by 400 (2000 yes, 2100 no) |
 | `calendar.moon` | One of 8 moon phases, calculated from a known new moon and the mean synodic month (accurate to a few hours) |
-| `progress.day` / `year` | Elapsed share of the day / year in percent. Based on real elapsed time, so it stays correct on 23 h and 25 h days (DST switch). Truncated, never shows `100.00`. |
+| `progress.day` / `year` | Elapsed share of the day / year in percent. Based on real elapsed time, so it stays correct on 23 h and 25 h days (DST switch). Both have 5 decimals (one step: 8.64 ms for `day`, ≈ 3.15 s for `year`). Truncated and calculated exactly with integer arithmetic: never shows `100`. |
 | `timestamp.unix` | Seconds since 1970-01-01T00:00:00Z |
 | `timestamp.local` | ISO 8601 in local time with UTC offset |
 | `timestamp.utc` | ISO 8601 in UTC (`Z` = “Zulu”) |
@@ -72,8 +74,11 @@ All values refer to the **time zone of the device showing the page**.
 
 - The page shows a box with the aspect ratio 33 : 57, centered and as large as
   the screen allows. Everything around it has the same background color.
-- Once per second the JSON is rebuilt and rendered. The update is aligned to
-  the full second, so the seconds change exactly when they should.
+- The page is updated exactly when a displayed value changes: at every full
+  second and at every step of the progress values (every 8.64 ms for
+  `progress.day`, every ~3.15 s for `progress.year`). Only lines that
+  changed are touched in the DOM, which keeps the load low even on a
+  Raspberry Pi 2.
 - The font size is chosen automatically: the largest size at which every line
   fits without wrapping. Leftover vertical space goes into the line height.
 - Links to the legal notice and privacy policy sit in a small footer *below*
